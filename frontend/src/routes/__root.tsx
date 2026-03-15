@@ -1,11 +1,28 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/router-devtools'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { AppSidebar } from '@/components/layout/app-sidebar'
+import { Separator } from '@/components/ui/separator'
 
 export const Route = createRootRoute({
-  component: () => (
-    <div className="min-h-screen bg-background text-foreground">
-      <Outlet />
-      <TanStackRouterDevtools />
-    </div>
-  ),
+  component: RootLayout,
 })
+
+function RootLayout() {
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 !h-4" />
+          <span className="text-sm font-medium">HOMIQ Simulátor</span>
+        </header>
+        <div className="flex-1 overflow-auto">
+          <Outlet />
+        </div>
+      </SidebarInset>
+      <TanStackRouterDevtools />
+    </SidebarProvider>
+  )
+}
