@@ -16,6 +16,49 @@ class Room(BaseModel):
     light_brightness: int = 0
     motion: bool = False
     door_open: bool = False
+    door_locked: bool = False
+    fan_on: bool = False
+    co2_ppm: float = 600.0  # typical indoor starting value
+
+
+# --- Request body models for room-control API endpoints ---
+
+class WindowCommand(BaseModel):
+    open: bool
+
+
+class LightCommand(BaseModel):
+    on: bool
+    brightness: int = 0  # 0–255
+
+
+class DoorCommand(BaseModel):
+    open: bool
+
+
+class LockCommand(BaseModel):
+    locked: bool
+
+
+class MotionCommand(BaseModel):
+    active: bool
+
+
+class HeatingCommand(BaseModel):
+    on: bool | None = None
+    target_temperature: float | None = None
+
+
+class FanCommand(BaseModel):
+    on: bool
+
+
+class HumidityCommand(BaseModel):
+    humidity: float  # percent, 0–100
+
+
+class Co2Command(BaseModel):
+    co2_ppm: float  # ppm, manually set for demo purposes
 
 
 class House(BaseModel):

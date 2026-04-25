@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
-from src.simulator.house import House
+from src.mqtt_client import mqtt_manager
+from src.simulator.house import (
+    House,
+    WindowCommand,
+    LightCommand,
+    DoorCommand,
+    LockCommand,
+    MotionCommand,
+    HeatingCommand,
+    FanCommand,
+    HumidityCommand,
+    Co2Command,
+)
 from src.simulator.scenarios import SCENARIOS
 from src.simulator.timeline import Timeline
-from src.simulator.physics import step_physics
+from src.simulator.physics import step_physics, calc_air_quality
 from src.discovery import publish_discovery
 
 router = APIRouter()
@@ -84,3 +96,167 @@ async def set_wind(value: float):
 async def trigger_discovery():
     await publish_discovery()
     return {"status": "discovery sent"}
+
+
+# ---------------------------------------------------------------------------
+# Room control helpers
+# ---------------------------------------------------------------------------
+
+def _get_room(room_id: str):
+    """Return the Room for *room_id* or raise 404."""
+    room = house.rooms.get(room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail=f"Room '{room_id}' not found")
+    return room
+
+
+async def _publish(topic: str, payload: str) -> None:
+    """Publish *payload* to *topic* — silently skipped when broker is offline."""
+    await mqtt_manager.publish(topic, payload)
+
+
+# ---------------------------------------------------------------------------
+# Room endpoints
+# ---------------------------------------------------------------------------
+
+@router.get("/room/{room_id}")
+async def get_room(room_id: str):
+    """Return the current state of a single room."""
+    room = _get_room(room_id)
+    data = room.model_dump()
+    data["air_quality"] = calc_air_quality(room.co2_ppm)
+    return data
+
+
+@router.post("/room/{room_id}/window")
+async def control_window(room_id: str, cmd: WindowCommand):
+    """Open or close the window in a room."""
+    room = _get_room(room_id)
+    room.window_open = cmd.open
+    await _publish(
+        f"homiq/sim/binary_sensor/okno_{room_id}/state",
+        "ON" if cmd.open else "OFF",
+    )
+    return {"room": room_id, "window_open": room.window_open}
+
+
+@router.post("/room/{room_id}/light")
+async def control_light(room_id: str, cmd: LightCommand):
+    """Switch room light on/off and set brightness (0–255)."""
+    room = _get_room(room_id)
+    room.light_on = cmd.on
+    room.light_brightness = max(0, min(255, cmd.brightness))
+    await _publish(
+        f"homiq/sim/light/{room_id}/state",
+        "ON" if cmd.on else "OFF",
+    )
+    return {"room": room_id, "light_on": room.light_on, "light_brightness": room.light_brightness}
+
+
+@router.post("/room/{room_id}/door")
+async def control_door(room_id: str, cmd: DoorCommand):
+    """Open or close the door of a room."""
+    room = _get_room(room_id)
+    room.door_open = cmd.open
+    await _publish(
+        f"homiq/sim/binary_sensor/dvere_{room_id}/state",
+        "ON" if cmd.open else "OFF",
+    )
+    return {"room": room_id, "door_open": room.door_open}
+
+
+@router.post("/room/{room_id}/lock")
+async def control_lock(room_id: str, cmd: LockCommand):
+    """Lock or unlock the door of a room."""
+    room = _get_room(room_id)
+    room.door_locked = cmd.locked
+    await _publish(
+        f"homiq/sim/binary_sensor/zamok_{room_id}/state",
+        "ON" if cmd.locked else "OFF",
+    )
+    return {"room": room_id, "door_locked": room.door_locked}
+
+
+@router.post("/room/{room_id}/motion")
+async def control_motion(room_id: str, cmd: MotionCommand):
+    """Simulate a motion event in a room."""
+    room = _get_room(room_id)
+    room.motion = cmd.active
+    await _publish(
+        f"homiq/sim/binary_sensor/pohyb_{room_id}/state",
+        "ON" if cmd.active else "OFF",
+    )
+    return {"room": room_id, "motion": room.motion}
+
+
+@router.post("/room/{room_id}/heating")
+async def control_heating(room_id: str, cmd: HeatingCommand):
+    """Toggle heating and/or set target temperature for a room."""
+    room = _get_room(room_id)
+    if cmd.on is not None:
+        room.heating_on = cmd.on
+    if cmd.target_temperature is not None:
+        room.target_temperature = cmd.target_temperature
+    await _publish(
+        f"homiq/sim/switch/heating_{room_id}/state",
+        "ON" if room.heating_on else "OFF",
+    )
+    return {
+        "room": room_id,
+        "heating_on": room.heating_on,
+        "target_temperature": room.target_temperature,
+    }
+
+
+@router.post("/room/{room_id}/fan")
+async def control_fan(room_id: str, cmd: FanCommand):
+    """Turn the ventilation fan on or off in a room."""
+    room = _get_room(room_id)
+    room.fan_on = cmd.on
+    await _publish(
+        f"homiq/sim/switch/fan_{room_id}/state",
+        "ON" if cmd.on else "OFF",
+    )
+    return {"room": room_id, "fan_on": room.fan_on}
+
+
+@router.post("/room/{room_id}/humidity")
+async def control_humidity(room_id: str, cmd: HumidityCommand):
+    """Manually override the humidity reading for demo purposes."""
+    room = _get_room(room_id)
+    room.humidity = max(0.0, min(100.0, cmd.humidity))
+    await _publish(
+        f"homiq/sim/sensor/vlhkost_{room_id}/state",
+        str(round(room.humidity, 1)),
+    )
+    return {"room": room_id, "humidity": room.humidity}
+
+
+@router.post("/room/{room_id}/co2")
+async def control_co2(room_id: str, cmd: Co2Command):
+    """Manually override the CO2 reading for demo purposes."""
+    room = _get_room(room_id)
+    room.co2_ppm = max(0.0, cmd.co2_ppm)
+    quality = calc_air_quality(room.co2_ppm)
+    await _publish(
+        f"homiq/sim/sensor/co2_{room_id}/state",
+        str(round(room.co2_ppm, 1)),
+    )
+    return {"room": room_id, "co2_ppm": room.co2_ppm, "air_quality": quality}
+
+
+@router.get("/air-quality")
+async def get_air_quality():
+    """Return CO2 and air quality label for every room plus an overall house rating."""
+    rooms_data = {
+        room_id: {
+            "co2_ppm": room.co2_ppm,
+            "air_quality": calc_air_quality(room.co2_ppm),
+        }
+        for room_id, room in house.rooms.items()
+    }
+    # Overall = worst label across all rooms
+    order = ["unhealthy", "poor", "moderate", "good"]
+    labels = [v["air_quality"] for v in rooms_data.values()]
+    overall = next((label for label in order if label in labels), "good")
+    return {"rooms": rooms_data, "overall": overall}

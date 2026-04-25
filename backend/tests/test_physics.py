@@ -8,13 +8,23 @@ from src.simulator.physics import (
     K_HEATING,
     K_OUTSIDE,
     K_WINDOW,
+    K_CO2_PERSON,
+    K_CO2_VENTILATION,
+    K_CO2_WINDOW,
+    K_CO2_FAN,
+    CO2_OUTDOOR,
+    AQ_GOOD_MAX,
+    AQ_MODERATE_MAX,
+    AQ_POOR_MAX,
     PV_PEAK_W,
     SUNRISE_H,
     SUNSET_H,
     P_BASE_W,
     calc_consumption,
     calc_pv_production,
+    calc_air_quality,
     step_physics,
+    step_room_co2,
     step_room_temperature,
 )
 
@@ -216,3 +226,99 @@ class TestStepPhysics:
         house.cloud_factor = 0.0  # max PV
         step_physics(house, sim_hour=12.0, dt=1.0)
         assert house.battery_soc <= 100.0
+
+    def test_step_physics_updates_co2_for_all_rooms(self):
+        house = self._house()
+        original_co2 = {k: r.co2_ppm for k, r in house.rooms.items()}
+        # Set motion in one room to guarantee CO2 change
+        house.rooms["obyvacka"].motion = True
+        step_physics(house, sim_hour=12.0, dt=1.0)
+        # obyvacka CO2 should have increased
+        assert house.rooms["obyvacka"].co2_ppm > original_co2["obyvacka"]
+
+
+# ---------------------------------------------------------------------------
+# calc_air_quality
+# ---------------------------------------------------------------------------
+
+class TestCalcAirQuality:
+    def test_below_800_is_good(self):
+        assert calc_air_quality(400.0) == "good"
+        assert calc_air_quality(799.9) == "good"
+
+    def test_800_to_1200_is_moderate(self):
+        assert calc_air_quality(800.0) == "moderate"
+        assert calc_air_quality(1000.0) == "moderate"
+        assert calc_air_quality(1199.9) == "moderate"
+
+    def test_1200_to_1800_is_poor(self):
+        assert calc_air_quality(1200.0) == "poor"
+        assert calc_air_quality(1500.0) == "poor"
+        assert calc_air_quality(1799.9) == "poor"
+
+    def test_above_1800_is_unhealthy(self):
+        assert calc_air_quality(1800.0) == "unhealthy"
+        assert calc_air_quality(3000.0) == "unhealthy"
+
+    def test_boundary_values_match_constants(self):
+        assert calc_air_quality(AQ_GOOD_MAX - 1) == "good"
+        assert calc_air_quality(AQ_GOOD_MAX) == "moderate"
+        assert calc_air_quality(AQ_MODERATE_MAX) == "poor"
+        assert calc_air_quality(AQ_POOR_MAX) == "unhealthy"
+
+
+# ---------------------------------------------------------------------------
+# step_room_co2
+# ---------------------------------------------------------------------------
+
+class TestStepRoomCo2:
+    def _room(self, **kwargs) -> Room:
+        defaults = dict(name="Test", co2_ppm=600.0, motion=False,
+                        window_open=False, fan_on=False)
+        defaults.update(kwargs)
+        return Room(**defaults)
+
+    def test_co2_rises_with_motion(self):
+        room = self._room(motion=True)
+        before = room.co2_ppm
+        step_room_co2(room, dt=1.0)
+        assert room.co2_ppm > before
+
+    def test_co2_drops_with_window_open(self):
+        # High CO2 and window open → should drop faster than without window
+        room_closed = self._room(co2_ppm=1500.0, window_open=False)
+        room_open = self._room(co2_ppm=1500.0, window_open=True)
+        step_room_co2(room_closed, dt=1.0)
+        step_room_co2(room_open, dt=1.0)
+        assert room_open.co2_ppm < room_closed.co2_ppm
+
+    def test_co2_drops_with_fan_on(self):
+        room_no_fan = self._room(co2_ppm=1500.0, fan_on=False)
+        room_fan = self._room(co2_ppm=1500.0, fan_on=True)
+        step_room_co2(room_no_fan, dt=1.0)
+        step_room_co2(room_fan, dt=1.0)
+        assert room_fan.co2_ppm < room_no_fan.co2_ppm
+
+    def test_co2_never_drops_below_outdoor(self):
+        room = self._room(co2_ppm=CO2_OUTDOOR, window_open=True, fan_on=True, motion=False)
+        step_room_co2(room, dt=1.0)
+        assert room.co2_ppm >= CO2_OUTDOOR
+
+    def test_co2_equilibrates_toward_outdoor_no_motion(self):
+        room = self._room(co2_ppm=1000.0, motion=False)
+        for _ in range(100):
+            step_room_co2(room, dt=1.0)
+        # Should drift closer to outdoor level over time
+        assert room.co2_ppm < 1000.0
+
+    def test_dt_scales_change(self):
+        room1 = self._room(co2_ppm=600.0, motion=True)
+        room2 = self._room(co2_ppm=600.0, motion=True)
+        step_room_co2(room1, dt=1.0)
+        step_room_co2(room2, dt=2.0)
+        assert room2.co2_ppm > room1.co2_ppm
+
+    def test_result_rounded_to_one_decimal(self):
+        room = self._room(co2_ppm=700.123456, motion=True)
+        step_room_co2(room, dt=1.0)
+        assert room.co2_ppm == round(room.co2_ppm, 1)
