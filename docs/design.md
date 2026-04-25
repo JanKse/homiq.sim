@@ -219,7 +219,7 @@ homiq-sim/
 2. [ ] MQTT Discovery — HA automaticky rozpozná simulované zariadenia
 3. [ ] Fyzikálne modely — teplota, FVE, spotreba
 4. [ ] REST API (stav simulátora, ovládanie zariadení, scenáre)
-5. [ ] WebSocket endpoint — real-time push stavov do frontendu
+5. [x] WebSocket endpoint — real-time push stavov do frontendu
 6. [ ] Subscribe na HA príkazy — obojsmerná komunikácia
 
 ### Frontend (React + shadcn/ui)
