@@ -1,11 +1,15 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routes import router as api_router
+from src.api.routes import router as api_router, house
 from src.api.websocket import router as ws_router
 from src.mqtt_client import mqtt_manager
+from src.publisher import sensor_publish_loop
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -17,8 +21,12 @@ async def lifespan(app: FastAPI):
     app_logger.setLevel(uvicorn_logger.level or logging.INFO)
 
     await mqtt_manager.connect()
-    yield
-    await mqtt_manager.disconnect()
+    publish_task = asyncio.create_task(sensor_publish_loop(house, mqtt_manager))
+    try:
+        yield
+    finally:
+        publish_task.cancel()
+        await mqtt_manager.disconnect()
 
 
 app = FastAPI(
