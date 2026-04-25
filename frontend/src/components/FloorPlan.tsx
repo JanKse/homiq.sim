@@ -1,13 +1,18 @@
 import { useState, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import { type RoomServerState } from '@/stores/simulatorStore'
-import { Thermometer, Droplets, Lightbulb, Wind, Footprints, DoorOpen, DoorClosed } from 'lucide-react'
+import { Thermometer, Droplets, Lightbulb, Wind, Footprints, DoorOpen, DoorClosed, CloudFog } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/ui/button'
 
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000/api'
 
-async function postToggle(path: string) {
-  await fetch(`${API}${path}`, { method: 'POST' })
+async function postRoom(path: string, body: Record<string, unknown>) {
+  await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }
 
 // ─── Temperature → fill colour ───────────────────────────────────────────────
@@ -51,7 +56,14 @@ interface RoomDetailProps {
 }
 
 function RoomDetail({ roomId, room }: RoomDetailProps) {
-  const toggle = useCallback((action: string) => postToggle(`/room/${roomId}/${action}`), [roomId])
+  const setLight = useCallback((on: boolean) => postRoom(`/room/${roomId}/light`, { on, brightness: on ? 255 : 0 }), [roomId])
+  const setWindow = useCallback((open: boolean) => postRoom(`/room/${roomId}/window`, { open }), [roomId])
+  const setDoor = useCallback((open: boolean) => postRoom(`/room/${roomId}/door`, { open }), [roomId])
+  const setMotion = useCallback((active: boolean) => postRoom(`/room/${roomId}/motion`, { active }), [roomId])
+  const setTargetTemp = useCallback((t: number) => postRoom(`/room/${roomId}/heating`, { target_temperature: t }), [roomId])
+  const setHeating = useCallback((on: boolean) => postRoom(`/room/${roomId}/heating`, { on }), [roomId])
+  const setCo2 = useCallback((ppm: number) => postRoom(`/room/${roomId}/co2`, { co2_ppm: ppm }), [roomId])
+  const setFan = useCallback((on: boolean) => postRoom(`/room/${roomId}/fan`, { on }), [roomId])
 
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm p-3 bg-muted/50 rounded-md">
@@ -68,13 +80,45 @@ function RoomDetail({ roomId, room }: RoomDetailProps) {
         <Thermometer className="size-4 text-blue-400 shrink-0" />
         <span className="text-muted-foreground">Cieľová</span>
       </div>
-      <span className="font-medium text-right">{room.target_temperature.toFixed(1)} °C</span>
+      <div className="flex items-center justify-end gap-1">
+        <Button size="icon" variant="outline" className="size-5 text-xs" onClick={() => setTargetTemp(Math.max(10, room.target_temperature - 0.5))}>−</Button>
+        <span className="font-medium w-12 text-center">{room.target_temperature.toFixed(1)} °C</span>
+        <Button size="icon" variant="outline" className="size-5 text-xs" onClick={() => setTargetTemp(Math.min(30, room.target_temperature + 0.5))}>+</Button>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Thermometer className={cn('size-4 shrink-0', room.heating_on ? 'text-red-500' : 'text-muted-foreground')} />
+        <span className="text-muted-foreground">Kúrenie</span>
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs text-muted-foreground">{room.heating_on ? 'Zap' : 'Vyp'}</span>
+        <Switch checked={room.heating_on} onCheckedChange={(v) => setHeating(v)} />
+      </div>
 
       <div className="flex items-center gap-1.5">
         <Droplets className="size-4 text-blue-500 shrink-0" />
         <span className="text-muted-foreground">Vlhkosť</span>
       </div>
       <span className="font-medium text-right">{room.humidity.toFixed(0)} %</span>
+
+      <div className="flex items-center gap-1.5">
+        <CloudFog className="size-4 text-green-600 shrink-0" />
+        <span className="text-muted-foreground">CO₂</span>
+      </div>
+      <div className="flex items-center justify-end gap-1">
+        <Button size="icon" variant="outline" className="size-5 text-xs" onClick={() => setCo2(Math.max(400, room.co2_ppm - 50))}>−</Button>
+        <span className="font-medium w-14 text-center">{Math.round(room.co2_ppm)} ppm</span>
+        <Button size="icon" variant="outline" className="size-5 text-xs" onClick={() => setCo2(Math.min(3000, room.co2_ppm + 50))}>+</Button>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Wind className={cn('size-4 shrink-0', room.fan_on ? 'text-sky-500' : 'text-muted-foreground')} />
+        <span className="text-muted-foreground">Ventilátor</span>
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs text-muted-foreground">{room.fan_on ? 'Zap' : 'Vyp'}</span>
+        <Switch checked={room.fan_on} onCheckedChange={(v) => setFan(v)} />
+      </div>
 
       {/* Controllable switches */}
       <div className="flex items-center gap-1.5">
@@ -83,7 +127,7 @@ function RoomDetail({ roomId, room }: RoomDetailProps) {
       </div>
       <div className="flex items-center justify-end gap-2">
         <span className="text-xs text-muted-foreground">{room.light_on ? 'Zap' : 'Vyp'}</span>
-        <Switch checked={room.light_on} onCheckedChange={() => toggle('light')} />
+        <Switch checked={room.light_on} onCheckedChange={(v) => setLight(v)} />
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -92,7 +136,7 @@ function RoomDetail({ roomId, room }: RoomDetailProps) {
       </div>
       <div className="flex items-center justify-end gap-2">
         <span className="text-xs text-muted-foreground">{room.window_open ? 'Otvorené' : 'Zatvorené'}</span>
-        <Switch checked={room.window_open} onCheckedChange={() => toggle('window')} />
+        <Switch checked={room.window_open} onCheckedChange={(v) => setWindow(v)} />
       </div>
 
       {roomId === 'chodba' && (
@@ -105,7 +149,7 @@ function RoomDetail({ roomId, room }: RoomDetailProps) {
           </div>
           <div className="flex items-center justify-end gap-2">
             <span className="text-xs text-muted-foreground">{room.door_open ? 'Otvorené' : 'Zatvorené'}</span>
-            <Switch checked={room.door_open} onCheckedChange={() => toggle('door')} />
+            <Switch checked={room.door_open} onCheckedChange={(v) => setDoor(v)} />
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -114,7 +158,7 @@ function RoomDetail({ roomId, room }: RoomDetailProps) {
           </div>
           <div className="flex items-center justify-end gap-2">
             <span className="text-xs text-muted-foreground">{room.motion ? 'Detekovaný' : 'Žiadny'}</span>
-            <Switch checked={room.motion} onCheckedChange={(v) => postToggle(`/room/${roomId}/motion?active=${v}`)} />
+            <Switch checked={room.motion} onCheckedChange={(v) => setMotion(v)} />
           </div>
         </>
       )}

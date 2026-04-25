@@ -21,6 +21,9 @@ export interface RoomServerState {
   light_brightness: number
   motion: boolean
   door_open: boolean
+  door_locked: boolean
+  fan_on: boolean
+  co2_ppm: number
 }
 
 export interface HouseServerState {
