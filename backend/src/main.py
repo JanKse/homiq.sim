@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.routes import router as api_router, house
-from src.api.websocket import router as ws_router
+from src.api.routes import router as api_router, house, timeline
+from src.api.websocket import router as ws_router, ws_simulation_loop
 from src.mqtt_client import mqtt_manager
 from src.publisher import sensor_publish_loop
 
@@ -22,10 +22,12 @@ async def lifespan(app: FastAPI):
 
     await mqtt_manager.connect()
     publish_task = asyncio.create_task(sensor_publish_loop(house, mqtt_manager))
+    ws_loop_task = asyncio.create_task(ws_simulation_loop(house, timeline))
     try:
         yield
     finally:
         publish_task.cancel()
+        ws_loop_task.cancel()
         await mqtt_manager.disconnect()
 
 
