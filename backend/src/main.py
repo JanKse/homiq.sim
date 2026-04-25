@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,6 +10,12 @@ from src.mqtt_client import mqtt_manager
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Reuse uvicorn's handlers so app logs share the same format
+    uvicorn_logger = logging.getLogger("uvicorn")
+    app_logger = logging.getLogger("src")
+    app_logger.handlers = uvicorn_logger.handlers
+    app_logger.setLevel(uvicorn_logger.level or logging.INFO)
+
     await mqtt_manager.connect()
     yield
     await mqtt_manager.disconnect()

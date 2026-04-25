@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any
-
 import aiomqtt
 from pydantic_settings import BaseSettings
 
@@ -13,10 +12,10 @@ logger = logging.getLogger(__name__)
 class MqttSettings(BaseSettings):
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
-    mqtt_username: str | None = None
-    mqtt_password: str | None = None
+    mqtt_username: str | None = "mqtt"
+    mqtt_password: str | None = "123456789"
 
-    model_config = {"env_prefix": "HOMIQ_"}
+    model_config = {"env_prefix": "HOMIQ_", "env_file": ".env"}
 
 
 class MqttManager:
@@ -42,7 +41,6 @@ class MqttManager:
             )
             await self._client.__aenter__()
             logger.info("MQTT connected to %s:%d", self.settings.mqtt_host, self.settings.mqtt_port)
-
             # Subscribe to HA command topics
             await self._client.subscribe("homiq/sim/+/+/set")
             self._listen_task = asyncio.create_task(self._listen())
