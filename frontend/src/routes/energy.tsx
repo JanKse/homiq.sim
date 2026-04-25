@@ -7,12 +7,19 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Zap, Battery, TrendingUp } from 'lucide-react'
+import { useSimulatorStore } from '@/stores/simulatorStore'
 
 export const Route = createFileRoute('/energy')({
   component: EnergyPage,
 })
 
 function EnergyPage() {
+  const house = useSimulatorStore((s) => s.house)
+
+  const fve = house ? Math.round(house.fve_production) : null
+  const consumption = house ? Math.round(house.house_consumption) : null
+  const soc = house ? house.battery_soc.toFixed(0) : null
+
   return (
     <div className="p-4 space-y-4">
       <div>
@@ -32,7 +39,7 @@ function EnergyPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">0 W</p>
+            <p className="text-3xl font-bold">{fve !== null ? `${fve} W` : '—'}</p>
           </CardContent>
         </Card>
 
@@ -45,7 +52,7 @@ function EnergyPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">0 W</p>
+            <p className="text-3xl font-bold">{consumption !== null ? `${consumption} W` : '—'}</p>
           </CardContent>
         </Card>
 
@@ -58,7 +65,7 @@ function EnergyPage() {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">0 %</p>
+            <p className="text-3xl font-bold">{soc !== null ? `${soc} %` : '—'}</p>
           </CardContent>
         </Card>
       </div>

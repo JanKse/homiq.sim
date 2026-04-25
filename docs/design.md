@@ -215,22 +215,22 @@ homiq-sim/
 
 ### Backend (Python)
 
-1. [ ] Základný FastAPI server + MQTT klient (publish senzorových dát)
-2. [ ] MQTT Discovery — HA automaticky rozpozná simulované zariadenia
-3. [ ] Fyzikálne modely — teplota, FVE, spotreba
-4. [ ] REST API (stav simulátora, ovládanie zariadení, scenáre)
+1. [x] Základný FastAPI server + MQTT klient (publish senzorových dát)
+2. [x] MQTT Discovery — HA automaticky rozpozná simulované zariadenia
+3. [x] Fyzikálne modely — teplota, FVE, spotreba
+4. [x] REST API (stav simulátora, ovládanie zariadení, scenáre)
 5. [x] WebSocket endpoint — real-time push stavov do frontendu
 6. [ ] Subscribe na HA príkazy — obojsmerná komunikácia
 
 ### Frontend (React + shadcn/ui)
 
-7. [ ] Vite + React + shadcn/ui scaffold (`npm create vite`, `npx shadcn@latest init`)
+7. [x] Vite + React + shadcn/ui scaffold (`npm create vite`, `npx shadcn@latest init`)
 8. [x] WebSocket hook — pripojenie na FastAPI backend
 9. [ ] Ovládací panel — shadcn slidery, tlačidlá scenárov/havárií
-10. [ ] Interaktívny SVG pôdorys (React komponent, klikateľné zóny)
+10. [x] Interaktívny SVG pôdorys (React komponent, klikateľne zóny)
 11. [ ] Energetické grafy — Recharts (FVE krivka, spotreba, batéria)
 12. [ ] Timeline — slider rýchlosti, play/pause/krok
-13. [ ] MQTT log — real-time výpis WebSocket správ
+13. [x] MQTT log — real-time výpis WebSocket správ
 
 ### Integrácia & deploy
 

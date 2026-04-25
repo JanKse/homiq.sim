@@ -84,3 +84,40 @@ async def set_wind(value: float):
 async def trigger_discovery():
     await publish_discovery()
     return {"status": "discovery sent"}
+
+
+@router.post("/room/{room_id}/door")
+async def toggle_door(room_id: str):
+    room = house.rooms.get(room_id)
+    if not room:
+        return {"error": f"Unknown room: {room_id}"}
+    room.door_open = not room.door_open
+    return {"room": room_id, "door_open": room.door_open}
+
+
+@router.post("/room/{room_id}/window")
+async def toggle_window(room_id: str):
+    room = house.rooms.get(room_id)
+    if not room:
+        return {"error": f"Unknown room: {room_id}"}
+    room.window_open = not room.window_open
+    return {"room": room_id, "window_open": room.window_open}
+
+
+@router.post("/room/{room_id}/light")
+async def toggle_light(room_id: str):
+    room = house.rooms.get(room_id)
+    if not room:
+        return {"error": f"Unknown room: {room_id}"}
+    room.light_on = not room.light_on
+    room.light_brightness = 255 if room.light_on else 0
+    return {"room": room_id, "light_on": room.light_on, "light_brightness": room.light_brightness}
+
+
+@router.post("/room/{room_id}/motion")
+async def set_motion(room_id: str, active: bool = True):
+    room = house.rooms.get(room_id)
+    if not room:
+        return {"error": f"Unknown room: {room_id}"}
+    room.motion = active
+    return {"room": room_id, "motion": room.motion}
