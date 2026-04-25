@@ -225,7 +225,7 @@ homiq-sim/
 ### Frontend (React + shadcn/ui)
 
 7. [ ] Vite + React + shadcn/ui scaffold (`npm create vite`, `npx shadcn@latest init`)
-8. [ ] WebSocket hook — pripojenie na FastAPI backend
+8. [x] WebSocket hook — pripojenie na FastAPI backend
 9. [ ] Ovládací panel — shadcn slidery, tlačidlá scenárov/havárií
 10. [ ] Interaktívny SVG pôdorys (React komponent, klikateľné zóny)
 11. [ ] Energetické grafy — Recharts (FVE krivka, spotreba, batéria)

@@ -4,7 +4,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card'
 import { Thermometer, Droplets, Zap, Battery } from 'lucide-react'
 

@@ -8,7 +8,50 @@ export interface SensorState {
   unit?: string
 }
 
+// --- Backend message types (match FastAPI House / Timeline models) ---
+
+export interface RoomServerState {
+  name: string
+  temperature: number
+  humidity: number
+  target_temperature: number
+  heating_on: boolean
+  window_open: boolean
+  light_on: boolean
+  light_brightness: number
+  motion: boolean
+  door_open: boolean
+}
+
+export interface HouseServerState {
+  rooms: Record<string, RoomServerState>
+  outdoor_temperature: number
+  cloud_factor: number
+  wind_speed: number
+  water_leak: boolean
+  power_outage: boolean
+  fve_production: number
+  house_consumption: number
+  battery_soc: number
+}
+
+export interface TimelineServerState {
+  sim_hour: number
+  speed: number
+  running: boolean
+}
+
+export interface ServerMessage {
+  house: HouseServerState
+  timeline: TimelineServerState
+}
+
+// --- Zustand store ---
+
 export interface SimulatorState {
+  // Raw server snapshot
+  house: HouseServerState | null
+
   // Senzory
   sensors: Record<string, SensorState>
 
@@ -30,10 +73,17 @@ export interface SimulatorState {
   setOutsideTemp: (temp: number) => void
   setCloudiness: (cloudiness: number) => void
   setWind: (wind: number) => void
-  updateFromServer: (data: Partial<SimulatorState>) => void
+  updateFromServer: (data: ServerMessage) => void
+}
+
+function simHourToDate(simHour: number): Date {
+  const d = new Date()
+  d.setHours(Math.floor(simHour), Math.round((simHour % 1) * 60), 0, 0)
+  return d
 }
 
 export const useSimulatorStore = create<SimulatorState>((set) => ({
+  house: null,
   sensors: {},
   simSpeed: 1,
   simRunning: false,
@@ -57,5 +107,14 @@ export const useSimulatorStore = create<SimulatorState>((set) => ({
   setCloudiness: (cloudiness) => set({ cloudiness }),
   setWind: (wind) => set({ wind }),
 
-  updateFromServer: (data) => set((state) => ({ ...state, ...data })),
+  updateFromServer: (data) =>
+    set({
+      house: data.house,
+      outsideTemp: data.house.outdoor_temperature,
+      cloudiness: data.house.cloud_factor,
+      wind: data.house.wind_speed,
+      simSpeed: data.timeline.speed,
+      simRunning: data.timeline.running,
+      simTime: simHourToDate(data.timeline.sim_hour),
+    }),
 }))
